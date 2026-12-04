@@ -25,7 +25,7 @@ jobs:
         uses: $/.github/actions/setup
 
       - name: Run | Format
-        run: pnpm run format:check
+        run: npm run format:check
 
   lint:
     runs-on: ubuntu-latest
@@ -46,7 +46,7 @@ jobs:
         run: orca plugin types .
 
       - name: Run | Lint
-        run: pnpm run lint --deny-warnings
+        run: npm run lint -- --deny-warnings
 
   typecheck:
     runs-on: ubuntu-latest
@@ -64,7 +64,7 @@ jobs:
           version: ${{ env.ORCA_VERSION }}
 
       - name: Run | Typecheck
-        run: pnpm run typecheck
+        run: npm run typecheck
 
   knip:
     runs-on: ubuntu-latest
@@ -77,7 +77,7 @@ jobs:
         uses: $/.github/actions/setup
 
       - name: Run | Knip
-        run: pnpm run knip
+        run: npm run knip
 
   test:
     runs-on: ubuntu-latest
@@ -95,7 +95,7 @@ jobs:
           version: ${{ env.ORCA_VERSION }}
 
       - name: Run | Test
-        run: pnpm run test
+        run: npm run test
 
   validate:
     runs-on: ubuntu-latest

@@ -7,18 +7,13 @@ runs:
     - name: Setup | mise
       uses: jdx/mise-action@v5.3.0
 
-    - name: Setup | Resolve pnpm store
-      id: pnpm-store
-      shell: bash
-      run: echo "path=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
-
-    - name: Setup | Cache pnpm store
+    - name: Setup | Cache npm
       uses: actions/cache@v6.1.0
       with:
-        path: ${{ steps.pnpm-store.outputs.path }}
-        key: ${{ runner.os }}-pnpm-${{ hashFiles('pnpm-lock.yaml') }}
-        restore-keys: ${{ runner.os }}-pnpm-
+        path: ~/.npm
+        key: ${{ runner.os }}-npm-${{ hashFiles('package-lock.json') }}
+        restore-keys: ${{ runner.os }}-npm-
 
     - name: Setup | Install dependencies
       shell: bash
-      run: pnpm install --frozen-lockfile
+      run: npm ci

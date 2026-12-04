@@ -2,15 +2,15 @@
 
 ## コマンド
 
-| コマンド                            | 内容                                                                                 |
-| ----------------------------------- | ------------------------------------------------------------------------------------ |
-| `pnpm test`                         | `orca plugin test .` でテストを実行する（vitest。`orca/testing` は Orca が解決する） |
-| `pnpm typecheck`                    | Orca の型定義を `.orca/types` に生成してから `tsc` で検査する                        |
-| `pnpm lint` / `pnpm lint:fix`       | oxlint                                                                               |
-| `pnpm format` / `pnpm format:check` | oxfmt                                                                                |
-| `pnpm knip`                         | 未使用のコード・依存を検出する                                                       |
-| `pnpm validate`                     | Orca と同じ規則でマニフェストを検証する                                              |
-| `orca plugin dev watch .`           | Orca に開発フォルダーとして読み込み、ログを流す                                      |
+| コマンド                                  | 内容                                                                                 |
+| ----------------------------------------- | ------------------------------------------------------------------------------------ |
+| `npm test`                                | `orca plugin test .` でテストを実行する（vitest。`orca/testing` は Orca が解決する） |
+| `npm run typecheck`                       | Orca の型定義を `.orca/types` に生成してから `tsc` で検査する                        |
+| `npm run lint` / `npm run lint:fix`       | oxlint                                                                               |
+| `npm run format` / `npm run format:check` | oxfmt                                                                                |
+| `npm run knip`                            | 未使用のコード・依存を検出する                                                       |
+| `npm run validate`                        | Orca と同じ規則でマニフェストを検証する                                              |
+| `orca plugin dev watch .`                 | Orca に開発フォルダーとして読み込み、ログを流す                                      |
 
 `orca` CLI（Orca デスクトップに同梱）が PATH にあることを前提にしている。型情報を使う lint も `.orca/types` を読むので、clone 直後は `orca plugin types .` で生成しておく。
 
@@ -37,6 +37,7 @@
 
 ## 制約と判断基準
 
+- パッケージマネージャーは npm。依存のインストールスクリプトは `.npmrc` の `ignore-scripts=true` で止めている。
 - 実行時の依存パッケージを入れない。プラグインの配布物に `node_modules` は含まれないため、Node.js の標準モジュールだけで書く。外部入力の検証も Valibot ではなく `src/json.ts` の小さな判定関数で行う。
 - worker からは `shell.openExternal` を呼べない（panel と editor 専用）。ブラウザーは `src/browser.ts` で OS のコマンドを使って開く。
 - プロキシは WebSocket のフレームを解釈しない。upgrade を中継したあとはソケット同士をつなぐだけにし、Orca の E2E 暗号化と圧縮のネゴシエーションをクライアントとサーバーのあいだで成立させる。
