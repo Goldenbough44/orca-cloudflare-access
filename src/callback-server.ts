@@ -41,15 +41,16 @@ export async function startCallbackServer({
 			return;
 		}
 
+		// 他のプロセスや訪れたページもこのポートに送れる。state が合わない要求で
+		// ログインを中断させられないよう、無視して本物の応答を待ち続ける
+		if (url.searchParams.get("state") !== state) {
+			respond(response, 400, "Sign-in failed: the response does not match this sign-in.");
+			return;
+		}
 		const error = url.searchParams.get("error");
 		if (error != null) {
 			respond(response, 400, "Sign-in failed. Return to Orca for details.");
 			reject(new CallbackError(`Authorization failed: ${error}.`));
-			return;
-		}
-		if (url.searchParams.get("state") !== state) {
-			respond(response, 400, "Sign-in failed: the response does not match this sign-in.");
-			reject(new CallbackError("Authorization response state does not match."));
 			return;
 		}
 

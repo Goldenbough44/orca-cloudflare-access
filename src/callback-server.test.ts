@@ -24,17 +24,21 @@ describe("startCallbackServer", () => {
 		await expect(server.code).resolves.toBe("c1");
 	});
 
-	it("state が一致しなければ拒否する", async () => {
+	it.each([
+		["state が違う", "code=c2&state=other"],
+		["state のない認可エラー", "error=access_denied"],
+	])("%s要求は 400 にして本物の応答を待ち続ける", async (_label, query) => {
 		server = await startCallbackServer({
 			port: 0,
 			state: "s1",
 			signal: new AbortController().signal,
 		});
 
-		const response = await fetch(`${callbackRedirectUri(server.port)}?code=c1&state=other`);
+		const response = await fetch(`${callbackRedirectUri(server.port)}?${query}`);
+		await fetch(`${callbackRedirectUri(server.port)}?code=c1&state=s1`);
 
 		expect(response.status).toBe(400);
-		await expect(server.code).rejects.toThrow("state does not match");
+		await expect(server.code).resolves.toBe("c1");
 	});
 
 	it("認可エラーを理由つきで拒否する", async () => {

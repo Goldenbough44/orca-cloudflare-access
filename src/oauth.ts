@@ -71,13 +71,25 @@ export async function discoverAuthorizationServer({
 		);
 	}
 
-	const resourceMetadata = await getJson(fetch, new URL(resourceMetadataUrl));
+	// 401 の応答は認証なしで受け取ったものなので、上流と別の場所を指していたらたどらない
+	const resourceMetadataLocation = parseHttpsUrl(resourceMetadataUrl, "resource_metadata");
+	if (resourceMetadataLocation.origin !== resource.origin) {
+		throw new OAuthError(`resource_metadata is not on ${resource.origin}.`);
+	}
+
+	const resourceMetadata = await getJson(fetch, resourceMetadataLocation);
 	const issuer = readStringArray(resourceMetadata, "authorization_servers")?.[0];
 	if (issuer === undefined) {
 		throw new OAuthError("Resource metadata has no authorization_servers.");
 	}
 
-	const metadata = await getJson(fetch, new URL("/.well-known/oauth-authorization-server", issuer));
+	const metadata = await getJson(
+		fetch,
+		new URL(
+			"/.well-known/oauth-authorization-server",
+			parseHttpsUrl(issuer, "authorization_servers"),
+		),
+	);
 
 	return parseAuthorizationServerMetadata(metadata);
 }
@@ -95,6 +107,7 @@ export async function registerClient({
 }): Promise<string> {
 	const response = await send(fetch, server.registrationEndpoint, {
 		method: "POST",
+		redirect: "error",
 		headers: { "content-type": "application/json", accept: "application/json" },
 		body: JSON.stringify({
 			client_name: "Orca Cloudflare Access",
@@ -222,10 +235,25 @@ function parseAuthorizationServerMetadata(metadata: Record<string, unknown>): Au
 	}
 
 	return {
-		authorizationEndpoint: new URL(authorizationEndpoint),
-		tokenEndpoint: new URL(tokenEndpoint),
-		registrationEndpoint: new URL(registrationEndpoint),
+		// 認可エンドポイントは OS のコマンドで開くので、https 以外（file: やカスタムスキーム）を通さない
+		authorizationEndpoint: parseHttpsUrl(authorizationEndpoint, "authorization_endpoint"),
+		tokenEndpoint: parseHttpsUrl(tokenEndpoint, "token_endpoint"),
+		registrationEndpoint: parseHttpsUrl(registrationEndpoint, "registration_endpoint"),
 	};
+}
+
+function parseHttpsUrl(value: string, label: string): URL {
+	let url: URL;
+	try {
+		url = new URL(value);
+	} catch (error) {
+		throw new OAuthError(`${label} is not a URL.`, { cause: error });
+	}
+	if (url.protocol !== "https:") {
+		throw new OAuthError(`${label} must use https.`);
+	}
+
+	return url;
 }
 
 async function requestTokens(
@@ -233,8 +261,10 @@ async function requestTokens(
 	server: AuthorizationServer,
 	params: Record<string, string>,
 ): Promise<TokenSet> {
+	// リダイレクトを追うと、リフレッシュトークンや認可コードを含む本文が別の場所へ送り直される
 	const response = await send(fetch, server.tokenEndpoint, {
 		method: "POST",
+		redirect: "error",
 		headers: { "content-type": "application/x-www-form-urlencoded", accept: "application/json" },
 		body: new URLSearchParams(params),
 	});

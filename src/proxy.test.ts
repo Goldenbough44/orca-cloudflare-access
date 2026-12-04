@@ -94,6 +94,30 @@ describe("startProxy", () => {
 		expect(response.statusCode).toBe(502);
 	});
 
+	it.each([
+		["Origin を持つブラウザーからの接続", { origin: "https://evil.example" }],
+		["Host がプロキシでない接続", { host: "evil.example" }],
+	])("%sは上流に送らず 403 を返す", async (_label, headers) => {
+		const upstream = await startUpstream(cleanups);
+		const getAccessToken = vi.fn(async () => "token-1");
+		const proxy = await start(cleanups, { upstreamUrl: upstream.url, getAccessToken });
+
+		const response = await connectExpectingResponse(proxy.port, "/", headers);
+
+		expect(response.statusCode).toBe(403);
+		expect(getAccessToken).not.toHaveBeenCalled();
+		expect(upstream.lastHeaders).toBeUndefined();
+	});
+
+	it("Host が localhost でも中継する", async () => {
+		const upstream = await startUpstream(cleanups);
+		const proxy = await start(cleanups, { upstreamUrl: upstream.url });
+
+		const { response } = await connect(proxy.port, "/", { host: `localhost:${proxy.port}` });
+
+		expect(response.statusCode).toBe(101);
+	});
+
 	it("upgrade でない HTTP リクエストには 404 を返す", async () => {
 		const upstream = await startUpstream(cleanups);
 		const proxy = await start(cleanups, { upstreamUrl: upstream.url });
@@ -200,12 +224,18 @@ function options(overrides: Partial<ProxyOptions>): ProxyOptions {
 async function connect(
 	port: number,
 	path: string,
+	headers: Record<string, string> = {},
 ): Promise<{ response: IncomingMessage; socket: Duplex }> {
 	const { promise, resolve, reject } = Promise.withResolvers<{
 		response: IncomingMessage;
 		socket: Duplex;
 	}>();
-	const upgrading = request({ host: "127.0.0.1", port, path, headers: upgradeHeaders() });
+	const upgrading = request({
+		host: "127.0.0.1",
+		port,
+		path,
+		headers: { ...upgradeHeaders(), ...headers },
+	});
 	upgrading.once("upgrade", (response: IncomingMessage, socket: Duplex) =>
 		resolve({ response, socket }),
 	);
@@ -215,9 +245,18 @@ async function connect(
 	return await promise;
 }
 
-async function connectExpectingResponse(port: number, path: string): Promise<IncomingMessage> {
+async function connectExpectingResponse(
+	port: number,
+	path: string,
+	headers: Record<string, string> = {},
+): Promise<IncomingMessage> {
 	const { promise, resolve, reject } = Promise.withResolvers<IncomingMessage>();
-	const upgrading = request({ host: "127.0.0.1", port, path, headers: upgradeHeaders() });
+	const upgrading = request({
+		host: "127.0.0.1",
+		port,
+		path,
+		headers: { ...upgradeHeaders(), ...headers },
+	});
 	upgrading.once("response", (response: IncomingMessage) => {
 		response.resume();
 		resolve(response);

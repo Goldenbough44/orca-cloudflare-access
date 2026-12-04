@@ -40,8 +40,16 @@ export async function startProxy(options: ProxyOptions): Promise<Proxy> {
 	const server = createServer((_request, response) => {
 		response.writeHead(404, { connection: "close" }).end();
 	});
+	// listen の前に upgrade を受けることはないので、待ち受けたポートは必ず入っている
+	let listeningPort = 0;
 	server.on("upgrade", (request: IncomingMessage, socket: Duplex, head: Buffer) => {
 		track(socket);
+		const reason = refusalReason(request.headers, listeningPort);
+		if (reason !== undefined) {
+			options.log(`Refused a connection: ${reason}`);
+			refuse(socket, 403, "Forbidden");
+			return;
+		}
 		void relay({
 			options,
 			request,
@@ -52,10 +60,10 @@ export async function startProxy(options: ProxyOptions): Promise<Proxy> {
 		});
 	});
 
-	const port = await listen(server, options.port);
+	listeningPort = await listen(server, options.port);
 
 	return {
-		port,
+		port: listeningPort,
 		close: async () => {
 			const closed = new Promise<void>((resolve) => {
 				server.close(() => resolve());
@@ -178,6 +186,24 @@ async function relay({
 	});
 
 	upstreamRequest.end();
+}
+
+/**
+ * ブラウザーのページからの接続を断る。WebSocket には CORS がないので、訪れたサイトが
+ * `ws://127.0.0.1` に接続するとアクセストークン付きで上流まで届いてしまう。
+ * Orca のクライアント（Node の ws）は Origin を送らないので、Origin があれば拒否する。
+ * Host も確かめて、DNS rebinding で別の名前から届いた接続を断る
+ */
+function refusalReason(headers: IncomingHttpHeaders, port: number): string | undefined {
+	if (headers.origin !== undefined) {
+		return "the request came from a web page (it has an Origin header).";
+	}
+	const allowedHosts = [`127.0.0.1:${port}`, `localhost:${port}`];
+	if (headers.host === undefined || !allowedHosts.includes(headers.host.toLowerCase())) {
+		return "the Host header does not name the local proxy.";
+	}
+
+	return undefined;
 }
 
 function upstreamHeaders(

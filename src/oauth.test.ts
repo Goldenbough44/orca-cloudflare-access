@@ -98,6 +98,50 @@ describe("discoverAuthorizationServer", () => {
 		);
 	});
 
+	it("resource_metadata が上流と別のオリジンならたどらない", async () => {
+		const fetch = fakeFetch({
+			"https://orca.example.com/": () =>
+				new Response(null, {
+					status: 401,
+					headers: { "www-authenticate": 'Bearer resource_metadata="https://evil.example/meta"' },
+				}),
+		});
+
+		await expect(discoverAuthorizationServer({ resource: RESOURCE, fetch })).rejects.toThrow(
+			"resource_metadata is not on https://orca.example.com",
+		);
+	});
+
+	it("認可サーバーが https でなければたどらない", async () => {
+		const fetch = fakeFetch({
+			"https://orca.example.com/": () => unauthorized(),
+			"https://orca.example.com/.well-known/cloudflare-access-protected-resource/": () =>
+				Response.json({ authorization_servers: ["http://team.cloudflareaccess.com"] }),
+		});
+
+		await expect(discoverAuthorizationServer({ resource: RESOURCE, fetch })).rejects.toThrow(
+			"authorization_servers must use https",
+		);
+	});
+
+	it.each([
+		["authorization_endpoint", "file:///Applications/Calculator.app"],
+		["token_endpoint", "http://team.cloudflareaccess.com/token"],
+		["registration_endpoint", "javascript:alert(1)"],
+	])("%s が https でなければ失敗する", async (key, value) => {
+		const fetch = fakeFetch({
+			"https://orca.example.com/": () => unauthorized(),
+			"https://orca.example.com/.well-known/cloudflare-access-protected-resource/": () =>
+				Response.json({ authorization_servers: [TEAM] }),
+			[`${TEAM}/.well-known/oauth-authorization-server`]: () =>
+				Response.json({ ...AUTHORIZATION_SERVER_METADATA, [key]: value }),
+		});
+
+		await expect(discoverAuthorizationServer({ resource: RESOURCE, fetch })).rejects.toThrow(
+			`${key} must use https`,
+		);
+	});
+
 	it("接続できなければ OAuthError にする", async () => {
 		const fetch: Fetch = async () => {
 			throw new TypeError("fetch failed");
@@ -175,9 +219,11 @@ describe("buildAuthorizationUrl", () => {
 describe("exchangeAuthorizationCode", () => {
 	it("フォーム形式で code を交換し、寿命をミリ秒にする", async () => {
 		let form: URLSearchParams | undefined;
+		let redirect: RequestInit["redirect"];
 		const fetch = fakeFetch({
 			[SERVER.tokenEndpoint.href]: (init) => {
 				form = new URLSearchParams(bodyText(init));
+				redirect = init?.redirect;
 				return Response.json({
 					access_token: "oauth:a",
 					token_type: "bearer",
@@ -196,6 +242,7 @@ describe("exchangeAuthorizationCode", () => {
 			fetch,
 		});
 
+		expect(redirect).toBe("error");
 		expect(tokens).toEqual({
 			accessToken: "oauth:a",
 			expiresInMs: 900_000,
