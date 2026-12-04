@@ -71,7 +71,7 @@ export async function discoverAuthorizationServer({
 		);
 	}
 
-	// 401 の応答は認証なしで受け取ったものなので、上流と別の場所を指していたらたどらない
+	// The 401 response is not authenticated. Do not follow it to a host other than the upstream.
 	const resourceMetadataLocation = parseHttpsUrl(resourceMetadataUrl, "resource_metadata");
 	if (resourceMetadataLocation.origin !== resource.origin) {
 		throw new OAuthError(`resource_metadata is not on ${resource.origin}.`);
@@ -235,7 +235,7 @@ function parseAuthorizationServerMetadata(metadata: Record<string, unknown>): Au
 	}
 
 	return {
-		// 認可エンドポイントは OS のコマンドで開くので、https 以外（file: やカスタムスキーム）を通さない
+		// An OS command opens the authorization endpoint. Accept only https, not file: or a custom scheme.
 		authorizationEndpoint: parseHttpsUrl(authorizationEndpoint, "authorization_endpoint"),
 		tokenEndpoint: parseHttpsUrl(tokenEndpoint, "token_endpoint"),
 		registrationEndpoint: parseHttpsUrl(registrationEndpoint, "registration_endpoint"),
@@ -261,7 +261,8 @@ async function requestTokens(
 	server: AuthorizationServer,
 	params: Record<string, string>,
 ): Promise<TokenSet> {
-	// リダイレクトを追うと、リフレッシュトークンや認可コードを含む本文が別の場所へ送り直される
+	// If fetch follows a redirect, it sends the body again to the new location.
+	// The body contains the refresh token or the authorization code.
 	const response = await send(fetch, server.tokenEndpoint, {
 		method: "POST",
 		redirect: "error",

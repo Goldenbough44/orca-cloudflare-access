@@ -25,9 +25,9 @@ describe("startCallbackServer", () => {
 	});
 
 	it.each([
-		["state が違う", "code=c2&state=other"],
-		["state のない認可エラー", "error=access_denied"],
-	])("%s要求は 400 にして本物の応答を待ち続ける", async (_label, query) => {
+		["a request with the wrong state", "code=c2&state=other"],
+		["an authorization error without state", "error=access_denied"],
+	])("answers %s with 400 and keeps waiting for the real response", async (_label, query) => {
 		server = await startCallbackServer({
 			port: 0,
 			state: "s1",

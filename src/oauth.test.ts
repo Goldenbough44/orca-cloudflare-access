@@ -98,7 +98,7 @@ describe("discoverAuthorizationServer", () => {
 		);
 	});
 
-	it("resource_metadata が上流と別のオリジンならたどらない", async () => {
+	it("does not follow resource_metadata on an origin other than the upstream", async () => {
 		const fetch = fakeFetch({
 			"https://orca.example.com/": () =>
 				new Response(null, {
@@ -112,7 +112,7 @@ describe("discoverAuthorizationServer", () => {
 		);
 	});
 
-	it("認可サーバーが https でなければたどらない", async () => {
+	it("does not follow an authorization server that does not use https", async () => {
 		const fetch = fakeFetch({
 			"https://orca.example.com/": () => unauthorized(),
 			"https://orca.example.com/.well-known/cloudflare-access-protected-resource/": () =>
@@ -128,7 +128,7 @@ describe("discoverAuthorizationServer", () => {
 		["authorization_endpoint", "file:///Applications/Calculator.app"],
 		["token_endpoint", "http://team.cloudflareaccess.com/token"],
 		["registration_endpoint", "javascript:alert(1)"],
-	])("%s が https でなければ失敗する", async (key, value) => {
+	])("fails when %s does not use https", async (key, value) => {
 		const fetch = fakeFetch({
 			"https://orca.example.com/": () => unauthorized(),
 			"https://orca.example.com/.well-known/cloudflare-access-protected-resource/": () =>

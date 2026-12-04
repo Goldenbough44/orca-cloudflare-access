@@ -95,9 +95,9 @@ describe("startProxy", () => {
 	});
 
 	it.each([
-		["Origin を持つブラウザーからの接続", { origin: "https://evil.example" }],
-		["Host がプロキシでない接続", { host: "evil.example" }],
-	])("%sは上流に送らず 403 を返す", async (_label, headers) => {
+		["a browser connection with an Origin header", { origin: "https://evil.example" }],
+		["a connection whose Host is not the proxy", { host: "evil.example" }],
+	])("refuses %s with 403 and does not send it upstream", async (_label, headers) => {
 		const upstream = await startUpstream(cleanups);
 		const getAccessToken = vi.fn(async () => "token-1");
 		const proxy = await start(cleanups, { upstreamUrl: upstream.url, getAccessToken });
@@ -109,7 +109,7 @@ describe("startProxy", () => {
 		expect(upstream.lastHeaders).toBeUndefined();
 	});
 
-	it("Host が localhost でも中継する", async () => {
+	it("relays when Host is localhost", async () => {
 		const upstream = await startUpstream(cleanups);
 		const proxy = await start(cleanups, { upstreamUrl: upstream.url });
 

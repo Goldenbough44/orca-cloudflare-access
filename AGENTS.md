@@ -37,7 +37,7 @@
 
 ## 制約と判断基準
 
-- パッケージマネージャーは npm。依存のインストールスクリプトは `.npmrc` の `ignore-scripts=true` で止めている。
+- The package manager is npm. `ignore-scripts=true` in `.npmrc` stops install scripts of dependencies.
 - 実行時の依存パッケージを入れない。プラグインの配布物に `node_modules` は含まれないため、Node.js の標準モジュールだけで書く。外部入力の検証も Valibot ではなく `src/json.ts` の小さな判定関数で行う。
 - worker からは `shell.openExternal` を呼べない（panel と editor 専用）。ブラウザーは `src/browser.ts` で OS のコマンドを使って開く。
 - プロキシは WebSocket のフレームを解釈しない。upgrade を中継したあとはソケット同士をつなぐだけにし、Orca の E2E 暗号化と圧縮のネゴシエーションをクライアントとサーバーのあいだで成立させる。

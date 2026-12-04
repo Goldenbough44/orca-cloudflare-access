@@ -40,7 +40,7 @@ export async function startProxy(options: ProxyOptions): Promise<Proxy> {
 	const server = createServer((_request, response) => {
 		response.writeHead(404, { connection: "close" }).end();
 	});
-	// listen の前に upgrade を受けることはないので、待ち受けたポートは必ず入っている
+	// The server cannot get an upgrade before it listens, so this is set when an upgrade comes.
 	let listeningPort = 0;
 	server.on("upgrade", (request: IncomingMessage, socket: Duplex, head: Buffer) => {
 		track(socket);
@@ -189,10 +189,10 @@ async function relay({
 }
 
 /**
- * ブラウザーのページからの接続を断る。WebSocket には CORS がないので、訪れたサイトが
- * `ws://127.0.0.1` に接続するとアクセストークン付きで上流まで届いてしまう。
- * Orca のクライアント（Node の ws）は Origin を送らないので、Origin があれば拒否する。
- * Host も確かめて、DNS rebinding で別の名前から届いた接続を断る
+ * Refuses connections from web pages. WebSocket has no CORS, so a site that the user
+ * opens can connect to `ws://127.0.0.1` and reach the upstream with the access token.
+ * The Orca client (Node ws) sends no Origin header, so refuse a request that has one.
+ * Also check Host, to refuse a connection that comes through DNS rebinding.
  */
 function refusalReason(headers: IncomingHttpHeaders, port: number): string | undefined {
 	if (headers.origin !== undefined) {

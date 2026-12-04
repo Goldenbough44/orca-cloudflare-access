@@ -3,7 +3,7 @@ import type { Server, ServerResponse } from "node:http";
 
 export type CallbackServer = {
 	port: number;
-	/** 認可コード。state の不一致、認可エラー、signal の中断では reject する */
+	/** The authorization code. Rejects on an authorization error or when signal aborts. Ignores a request with the wrong state. */
 	code: Promise<string>;
 	close(): Promise<void>;
 };
@@ -41,8 +41,9 @@ export async function startCallbackServer({
 			return;
 		}
 
-		// 他のプロセスや訪れたページもこのポートに送れる。state が合わない要求で
-		// ログインを中断させられないよう、無視して本物の応答を待ち続ける
+		// Any local process or web page can send a request to this port.
+		// Ignore a request with the wrong state and keep waiting for the real one,
+		// so that such a request cannot cancel the sign-in.
 		if (url.searchParams.get("state") !== state) {
 			respond(response, 400, "Sign-in failed: the response does not match this sign-in.");
 			return;
